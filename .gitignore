@@ -1,0 +1,31 @@
+# Gradle
+.gradle/
+build/
+app/build/
+.kotlin/
+
+# Local SDK config (machine-specific)
+local.properties
+
+# Android / IDE
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Keystores (never commit secrets)
+*.jks
+*.keystore
+key.properties
+
+# Build outputs (GitHub Actions rebuilds and uploads them)
+*.apk
+*.aab
+*.aar
+output-metadata.json
+
+# OS
+.DS_Store
+Thumbs.db

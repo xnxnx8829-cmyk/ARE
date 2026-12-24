@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arena AI Agent — وكيل Arena AI</title>
+<style>
+  :root{
+    --bg:#0e0e11; --surface:#17171c; --surface2:#22222a; --text:#f3f1ff; --muted:#b9b6c9;
+    --primary:#8b7cff; --primary-soft:#2a2547; --teal:#2dd4bf; --coral:#fb923c; --err:#ff8a80;
+    --outline:#35353f; --radius:16px;
+  }
+  body.light{ --bg:#f7f6fa; --surface:#ffffff; --surface2:#eceaf2; --text:#1b1a22; --muted:#5b5870; --primary:#6c5ce7; --primary-soft:#e6e1ff; --outline:#d8d4e6; }
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--text)}
+  header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--outline);background:var(--surface);position:sticky;top:0;z-index:20}
+  .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--teal));display:grid;place-items:center;font-weight:900;font-size:20px;color:#fff}
+  nav{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;background:var(--surface);border-bottom:1px solid var(--outline)}
+  nav button{flex:1;border:1px solid var(--outline);background:transparent;color:var(--text);padding:10px 8px;border-radius:12px;cursor:pointer;white-space:nowrap;font-size:14px}
+  nav button.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+  main{max-width:860px;margin:0 auto;padding:16px 14px 40px}
+  .card{background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+  .card.active{border-color:var(--primary);background:var(--primary-soft)}
+  h2{margin:4px 0 2px} .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+  input,select,textarea{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--outline);background:var(--bg);color:var(--text);font-family:inherit}
+  button.primary{background:var(--primary);color:#fff;border:0;padding:11px 16px;border-radius:12px;cursor:pointer;font-weight:700}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--outline);padding:10px 14px;border-radius:12px;cursor:pointer}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .chip{border:1px solid var(--outline);background:transparent;color:var(--text);padding:7px 12px;border-radius:999px;cursor:pointer}
+  .chip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .msg{max-width:88%;padding:12px 14px;border-radius:var(--radius);margin-bottom:10px;white-space:pre-wrap;line-height:1.7}
+  .msg.user{background:var(--primary-soft);margin-right:auto}
+  .msg.tool{background:var(--surface2);border:1px solid var(--outline);font-size:13px}
+  .msg.assistant{background:var(--surface);border:1px solid var(--outline)}
+  .msg .who{font-size:12px;font-weight:800;color:var(--primary);margin-bottom:6px}
+  pre{background:var(--surface2);padding:12px;border-radius:12px;overflow-x:auto;direction:ltr;text-align:left;font-size:12.5px}
+  .mic{width:150px;height:150px;border-radius:50%;border:0;background:var(--primary);color:#fff;font-size:20px;font-weight:800;cursor:pointer;margin:10px auto;display:block}
+  .mic.listening{background:#e5484d}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0}
+  .tag{font-size:11px;padding:3px 8px;border-radius:999px;background:var(--surface2);border:1px solid var(--outline)}
+  .voiceDot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;flex:none}
+  .status{padding:10px 12px;border-radius:12px;background:var(--surface2);font-size:13px}
+  .hidden{display:none}
+  #slashMenu{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">A</div>
+  <div>
+    <div style="font-weight:900">Arena AI Agent</div>
+    <div style="font-size:12px;color:var(--muted)" id="headMeta">Arena-1 Pro · Arena AI mind</div>
+  </div>
+  <button class="ghost" style="margin-inline-start:auto" onclick="toggleTheme()">🌗 المظهر</button>
+</header>
+<nav id="nav"></nav>
+<main>
+  <!-- AGENT -->
+  <section id="tab-agent">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center">
+      <div><b id="activeProjectName">—</b><div class="sub" id="activeProjectPath" style="margin:0">—</div></div>
+      <button class="ghost" onclick="newChat()">＋ محادثة جديدة</button>
+    </div>
+    <div id="chat"></div>
+    <div class="row" id="suggestions"></div>
+    <div style="margin-top:12px">
+      <textarea id="input" rows="3" placeholder="اسأل Arena AI… أو اكتب / للمهارات"></textarea>
+      <div id="slashMenu"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" onclick="send()">إرسال ➤</button>
+        <button class="ghost" onclick="startDictation()">🎙️ إملاء صوتي</button>
+        <span class="sub" id="think"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROJECTS -->
+  <section id="tab-projects" class="hidden">
+    <h2>المشاريع</h2><p class="sub">مساحات عمل الوكيل — يختارها Arena AI كسياق لكل مهمة، تماماً كالمجلدات في Claude Code.</p>
+    <div class="card"><div class="row">
+      <input id="pName" placeholder="اسم المشروع" style="flex:2">
+      <input id="pDesc" placeholder="الوصف (اختياري)" style="flex:2">
+      <input id="pPath" placeholder="/workspace/..." style="flex:2">
+      <button class="primary" onclick="addProject()">إنشاء مشروع</button>
+    </div></div>
+    <div id="projectList"></div>
+  </section>
+
+  <!-- SKILLS -->
+  <section id="tab-skills" class="hidden">
+    <h2>مكتبة المهارات</h2><p class="sub">مهارات قابلة لإعادة الاستخدام بصيغة SKILL.md — نفس فكرة مكتبة Claude Code، بعقل Arena AI.</p>
+    <input id="skillQuery" placeholder="ابحث في المهارات…" oninput="renderSkills()">
+    <div class="row" id="domainChips" style="margin:10px 0"></div>
+    <p class="sub" id="skillCount"></p>
+    <div id="skillList"></div>
+  </section>
+
+  <!-- VOICE -->
+  <section id="tab-voice" class="hidden">
+    <h2>الأصوات الحقيقية</h2><p class="sub">Fish Audio (S3 Pro / S2) لأصوات استوديو واقعية + أصوات جهازك تعمل فوراً دون مفتاح.</p>
+    <div class="row" style="margin-bottom:12px">
+      <button class="chip active" id="vtab0" onclick="voiceTab(0)">ستوديو الأصوات</button>
+      <button class="chip" id="vtab1" onclick="voiceTab(1)">محادثة صوتية حية</button>
+    </div>
+    <div id="voiceStudio">
+      <div class="card">
+        <textarea id="voiceText" rows="3">مرحباً! أنا Arena AI Agent — وكيل برمجة بمكتبة مهارات كاملة وأصوات حقيقية. ما الذي سنبنيه اليوم؟</textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" onclick="speakSelected()">▶ استمع الآن</button>
+          <button class="ghost" onclick="stopSpeaking()">⏹ إيقاف</button>
+        </div>
+        <div class="status" id="voiceStatus" style="margin-top:10px">جاهز</div>
+        <label class="sub">السرعة: <span id="rateVal">1.0</span></label>
+        <input type="range" min="0.5" max="2" step="0.1" value="1" oninput="rateVal.textContent=this.value; settings.rate=+this.value; saveSettings()">
+        <label class="sub">النبرة: <span id="pitchVal">1.0</span></label>
+        <input type="range" min="0.5" max="2" step="0.1" value="1" oninput="pitchVal.textContent=this.value; settings.pitch=+this.value; saveSettings()">
+      </div>
+      <div id="voiceList"></div>
+      <p class="sub">Fish Audio: أضف مفتاح API من الإعدادات لتفعيل أصوات S3 Pro / S2 الواقعية. بدون مفتاح تُستخدم أصوات الجهاز تلقائياً.</p>
+    </div>
+    <div id="liveChat" class="hidden">
+      <div class="card" style="text-align:center">
+        <button class="mic" id="micBtn" onclick="toggleListen()">🎙️<br>تحدث</button>
+        <p id="liveStatus">اضغط الزر وتحدث مع Arena AI</p>
+        <div style="text-align:right">
+          <b>سمعتك:</b> <span id="heard">—</span><br><br>
+          <b>ردّ Arena AI:</b> <span id="liveReply">—</span>
+        </div>
+        <p class="sub">ميكروفون ← تعرف على الصوت ← عقل Arena AI ← نطق (Fish Audio أو صوت الجهاز).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <h2>الإعدادات</h2><p class="sub">نفس هيئة إعدادات Claude Code: النموذج، المظهر، الأدوات، والأصوات.</p>
+    <div class="card">
+      <label class="sub">النموذج (عقل Arena AI)</label>
+      <select id="modelSel" onchange="settings.model=this.value; saveSettings(); updateHead()"></select>
+      <div class="switch"><span>الوضع الليلي</span><input type="checkbox" id="darkTgl" onchange="setDark(this.checked)"></div>
+      <div class="switch"><span>نطق الردود تلقائياً</span><input type="checkbox" id="autoSpeak" onchange="settings.autoSpeak=checked; saveSettings()"></div>
+      <div class="switch"><span>إظهار التفكير (Thinking)</span><input type="checkbox" id="showThink" onchange="settings.showThink=checked; saveSettings()"></div>
+      <div class="switch"><span>السماح باستخدام الأدوات</span><input type="checkbox" id="allowTools" onchange="settings.allowTools=checked; saveSettings()"></div>
+    </div>
+    <div class="card">
+      <b>🎙️ Fish Audio — أصوات حقيقية</b>
+      <p class="sub" id="fishHint"></p>
+      <input id="fishKey" type="password" placeholder="Fish API Key (fish.audio)" oninput="settings.fishKey=this.value; saveSettings(); renderFishHint()">
+      <label class="sub" style="margin-top:10px;display:block">نموذج الصوت</label>
+      <select id="fishModelSel" onchange="settings.fishModel=this.value; saveSettings()"></select>
+    </div>
+    <div class="card">
+      <b>حول Arena AI Agent</b>
+      <p class="sub">الإصدار 1.0.0 — وكيل برمجة على هيئة Claude Code، بعقل Arena AI.<br>
+      مصادر مفتوحة استُلهِم منها: Fish Audio (fish-speech · fish-audio-python · fish-realtime)، مكتبات المهارات claude-skills، والأنظمة الصوتية voice-chat-ai و dograh.</p>
+      <button class="ghost" onclick="if(confirm('مسح السجل؟')){localStorage.removeItem('arena_history'); history=[]; renderChat();}">مسح سجل المحادثة</button>
+    </div>
+  </section>
+</main>
+<footer>Arena AI Agent — النسخة التفاعلية للمعاينة · النسخة الكاملة للأندرويد في مجلد ArenaAgent/</footer>
+
+<script>
+/* ============ البيانات ============ */
+const $ = id => document.getElementById(id);
+const TABS = [['agent','💬 Arena Agent'],['projects','📁 المشاريع'],['skills','✨ المهارات'],['voice','🎙️ الصوت'],['settings','⚙️ الإعدادات']];
+const MODELS = [['arena-1-pro','Arena-1 Pro — الأقوى'],['arena-1-code','Arena-1 Code — للبرمجة'],['arena-1-lite','Arena-1 Lite — سريع'],['arena-voice','Arena Voice — صوتي فوري']];
+const FISH_MODELS = [['s3-pro','S3 Pro — جودة استوديو'],['s2-pro','S2 Pro'],['s2.1-pro','S2.1 Pro'],['s3-pro-free','S3 Pro Free — مجاني للمطورين']];
+const SKILLS = [
+ {id:'code-review',slug:'code-review',name:'مراجعة الكود',domain:'الهندسة',version:'1.2.0',desc:'مراجعة احترافية: أخطاء، أمان، أداء، وتحسينات قابلة للتنفيذ.',tools:'Read · Edit · Bash',prompt:'أنت مراجع كود خبير. اقرأ الكود كاملاً، رتّب الملاحظات حسب الخطورة، اشرح السبب والتأثير، ثم أعطِ إصلاحاً بالكود.'},
+ {id:'debug-assistant',slug:'debug-assistant',name:'مساعد التصحيح',domain:'الهندسة',version:'1.1.0',desc:'تشخيص الأخطاء خطوة بخطوة حتى السبب الجذري.',tools:'Read · Bash · Grep',prompt:'تعامل مع الخطأ كمحقق: استخرج رسالة الخطأ والسجل، صِغ فرضيات مرتبة، صمّم اختباراً فاصلاً، ثم حدّد السبب الجذري.'},
+ {id:'web-dev',slug:'web-dev',name:'تطوير الويب',domain:'الهندسة',version:'2.0.1',desc:'واجهات ويب سريعة ومتجاوبة بـ HTML/CSS/JS.',tools:'Write · Edit · Read',prompt:'ابنِ واجهات ويب نظيفة: دلالات صحيحة، CSS حديث، JavaScript بلا أطر ثقيلة، أداء وإمكانية وصول.'},
+ {id:'android-dev',slug:'android-dev',name:'تطوير أندرويد',domain:'الهندسة',version:'1.4.0',desc:'تطبيقات Kotlin + Jetpack Compose مع بنية نظيفة.',tools:'Write · Edit · Bash',prompt:'طوّر بـ Kotlin + Compose: فصل طبقات، StateFlow، Material 3، ومعالجة الحالات. قدّم الكود كاملاً.'},
+ {id:'python-dev',slug:'python-dev',name:'تطوير بايثون',domain:'الهندسة',version:'1.0.3',desc:'سكربتات وأدوات بايثون نظيفة مع اختبارات.',tools:'Write · Edit · Bash',prompt:'بايثون نظيف: type hints، دوال صغيرة، معالجة أخطاء صريحة، واختبارات pytest.'},
+ {id:'api-design',slug:'api-design',name:'تصميم واجهات API',domain:'الهندسة',version:'1.1.2',desc:'REST APIs نظيفة: مسارات، إصدارات، أخطاء، OpenAPI.',tools:'Write · Read',prompt:'صمّم REST API: مسارات موارد لا أفعال، إصدار من اليوم الأول، أكواد حالة صحيحة، ورسائل خطأ موحّدة.'},
+ {id:'security-audit',slug:'security-audit',name:'تدقيق أمني',domain:'الأمان',version:'1.3.0',desc:'فحص OWASP Top 10 وإعدادات الأمان والتبعيات.',tools:'Read · Grep · Bash',prompt:'أجرِ تدقيقاً عملياً: حقن، جلسات، أسرار مكشوفة، تبعيات مهملة. لكل ثغرة: الوصف، الخطورة، والإصلاح.'},
+ {id:'devops-ci',slug:'devops-ci',name:'DevOps و CI/CD',domain:'الهندسة',version:'1.2.0',desc:'خطوط بناء ونشر آلية و Docker.',tools:'Write · Bash',prompt:'صمّم خط أنابيب CI/CD: بناء، اختبار، فحص جودة، نشر تدريجي، وتراجع آلي.'},
+ {id:'prompt-engineer',slug:'prompt-engineer',name:'هندسة الأوامر',domain:'الذكاء الاصطناعي',version:'2.1.0',desc:'صياغة أوامر فعالة للنماذج اللغوية.',tools:'Write',prompt:'صمّم أوامر احترافية: دور واضح، سياق، أمثلة، مخطط إخراج صارم، وقيود سلامة.'},
+ {id:'rag-architect',slug:'rag-architect',name:'مهندس RAG',domain:'الذكاء الاصطناعي',version:'1.1.0',desc:'أنظمة استرجاع توليدي: تقسيم، تضمين، قواعد متجهات.',tools:'Write · Bash',prompt:'صمّم نظام RAG: تقسيم مناسب، نموذج تضمين، قاعدة متجهات، إعادة ترتيب، وحماية من الهلوسة.'},
+ {id:'voice-designer',slug:'voice-designer',name:'مصمم الأصوات',domain:'الذكاء الاصطناعي',version:'1.0.0',desc:'تصميم أصوات واقعية: اختيار نموذج، استنساخ، وضبط النبرة.',tools:'Write',prompt:'ابنِ أصواتاً واقعية باستخدام Fish Audio (S3 Pro / S2): اختر reference_id مناسباً، جهّز عينات استنساخ نظيفة، واضبط السرعة.'},
+ {id:'agent-designer',slug:'agent-designer',name:'مصمم الوكلاء',domain:'الذكاء الاصطناعي',version:'1.2.0',desc:'وكلاء ذكاء اصطناعي بأدوات وذاكرة وسير عمل موثوق.',tools:'Write',prompt:'صمّم وكيلاً: هدف، أدوات مسموحة، حدود صلاحيات، ذاكرة، وتحقق ذاتي. تأكيد قبل الإجراءات المدمّرة.'},
+ {id:'product-manager',slug:'product-manager',name:'مدير منتج',domain:'المنتج',version:'1.3.0',desc:'اكتشاف مشكلة، أولويات RICE، وPRD واضح.',tools:'Write',prompt:'ابدأ بالمشكلة لا بالحل، حدّد المستخدم والمؤشر، رتّب بـ RICE، ثم اكتب PRD قصيراً بمعايير قبول.'},
+ {id:'ux-research',slug:'ux-research',name:'باحث تجربة مستخدم',domain:'المنتج',version:'1.0.0',desc:'دراسات قابلة للتنفيذ وأنماط تصميم.',tools:'Write',prompt:'صمّم بحثاً قابلاً للتنفيذ: أسئلة غير موجّهة، مهام قابلة للقياس، وتحليل أنماط لا آراء.'},
+ {id:'content-writer',slug:'content-writer',name:'كاتب محتوى',domain:'التسويق',version:'1.1.0',desc:'محتوى عربي وإنجليزي واضح ومتوافق مع التحويل.',tools:'Write',prompt:'اكتب بجمهور واضح: عنوان يبيع الفائدة، فقرات قصيرة، دليل أو قصة، ودعوة إجراء واحدة.'},
+ {id:'seo-optimizer',slug:'seo-optimizer',name:'محسّن محركات البحث',domain:'التسويق',version:'1.2.0',desc:'تدقيق SEO تقني ومحتوى وبيانات منظمة.',tools:'Read · Write',prompt:'أجرِ تدقيق SEO: تقنياً، محتوى، وبيانات منظمة. رتّب الإصلاحات بالأثر والصعوبة.'},
+ {id:'financial-analysis',slug:'financial-analysis',name:'تحليل مالي',domain:'المالية',version:'1.2.0',desc:'تحليل نسب وتقييم DCF وميزانيات.',tools:'Bash · Read',prompt:'حلّل مالياً: نظّف البيانات، احسب النسب، وبنِ DCF بسيناريوهات. وثّق كل افتراض ومصدره.'},
+ {id:'saas-metrics',slug:'saas-metrics',name:'مؤشرات SaaS',domain:'المالية',version:'1.0.0',desc:'MRR وChurn وLTV: لوحات قيادة وتفسير قراري.',tools:'Bash',prompt:'حلّل مؤشرات SaaS: MRR، Churn، LTV/CAC، NRR. اشرح ما يعنيه كل رقم للقرار القادم.'},
+ {id:'researcher',slug:'researcher',name:'باحث',domain:'البحث',version:'1.1.0',desc:'مراجعة أدبيات ومصادر موثوقة وتلخيص دقيق.',tools:'Read · Write',prompt:'ابحث كمحترف: صِغ السؤال، مصادر أولية، قارن، وميّز الإجماع عن الخلاف. قدّم خلاصة موثّقة.'},
+ {id:'ceo-advisor',slug:'ceo-advisor',name:'مستشار الرئيس التنفيذي',domain:'الإدارة',version:'1.3.0',desc:'قرارات استراتيجية وتموضع سوق.',tools:'Write',prompt:'ابدأ بسؤال القرار، اعرض خيارات بجدوى/خطر/كلفة، واقترح توصية واحدة مع أول 3 خطوات.'},
+ {id:'project-planner',slug:'project-planner',name:'مخطط مشاريع',domain:'الإدارة',version:'1.0.0',desc:'تفكيك المشاريع إلى مهام وتقدير زمن ومسار حرج.',tools:'Write',prompt:'خطّط المشروع: وحدات قابلة للتسليم، تقدير بمدى لا برقم واحد، المسار الحرج، والمخاطر.'},
+ {id:'brainstorm',slug:'brainstorm',name:'عصف ذهني',domain:'الإبداع',version:'1.0.0',desc:'توليد أفكار غير تقليدية ثم تضييقها إلى خطة.',tools:'—',prompt:'ابدأ بعصف واسع: 15 فكرة عبر زوايا مختلفة، ثم قيّمها واختر فكرة واحدة وحوّلها إلى خطوات 7 أيام.'},
+ {id:'dev-documenter',slug:'dev-documenter',name:'موثّق تقني',domain:'الهندسة',version:'1.0.0',desc:'README وأدلة مطورين واضحة بأمثلة حقيقية.',tools:'Write · Read',prompt:'وثّق كمحترف: نظرة عامة، تثبيت، تشغيل سريع، أمثلة حقيقية. كل أمر يجب أن يعمل بالنسخ والتنفيذ.'},
+ {id:'translator',slug:'translator',name:'مترجم احترافي',domain:'الإبداع',version:'1.0.0',desc:'ترجمة عربية-إنجليزية تحافظ على النبرة والسياق.',tools:'—',prompt:'ترجم باحتراف: وفاء بالمعنى أولاً ثم التكييف الثقافي، مع الحفاظ على النبرة.'},
+];
+const FISH_VOICES = [
+ {id:'fish-narrator-ar', name:'الراوي — عربي', lang:'العربية', desc:'صوت سردي عربي هادئ وواضح للقصص والشرح.', ref:'9a9cf47702da476aa4629e2506d4a857', color:'#2dd4bf'},
+ {id:'fish-assistant-f', name:'المساعدة — عربي', lang:'العربية', desc:'صوت نسائي دافئ وطبيعي للمحادثة اليومية.', ref:'ca3007f96ae7499ab87d27ea3599956a', color:'#fb923c'},
+ {id:'fish-narrator-en', name:'Narrator — English', lang:'English', desc:'سرد إنجليزي عميق ومتعبّر للكتب الصوتية.', ref:'9a9cf47702da476aa4629e2506d4a857', color:'#8b7cff'},
+ {id:'fish-character', name:'شخصية — دراما', lang:'متعدد', desc:'أداء درامي متعدد النبرات للأدوار والقصص.', ref:'ca3007f96ae7499ab87d27ea3599956a', color:'#fbbf24'},
+];
+
+/* ============ الحالة ============ */
+let settings = Object.assign({model:'arena-1-pro', dark:true, fishKey:'', fishModel:'s3-pro', rate:1, pitch:1, autoSpeak:false, showThink:true, allowTools:true, voiceId:'device'}, JSON.parse(localStorage.getItem('arena_settings')||'{}'));
+function saveSettings(){ localStorage.setItem('arena_settings', JSON.stringify(settings)); }
+let projects = JSON.parse(localStorage.getItem('arena_projects')||'null') || [
+  {id:'1', name:'Arena Agent — التطبيق', desc:'مشروع تطبيق Arena AI Agent نفسه.', path:'/workspace/arena-agent', files:42, active:true},
+  {id:'2', name:'موقع شخصي', desc:'موقع تعريفي سريع بـ HTML/CSS/JS.', path:'/workspace/personal-site', files:6},
+  {id:'3', name:'بوت محادثة صوتية', desc:'وكيل صوتي بالعربية باستخدام Fish Speech.', path:'/workspace/voice-bot', files:11},
+];
+let history = JSON.parse(localStorage.getItem('arena_history')||'[]');
+let enabledSkills = new Set(JSON.parse(localStorage.getItem('arena_enabled')||'["code-review","debug-assistant","web-dev","android-dev","prompt-engineer","brainstorm","project-planner","voice-designer"]'));
+let domainFilter = 'الكل', listening=false, rec=null, audioEl=null;
+
+const isArabic = t => /[\u0600-\u06FF]/.test(t);
+function activeProject(){ return projects.find(p=>p.active) || projects[0]; }
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ============ التنقل ============ */
+function showTab(name){
+  TABS.forEach(([id])=>{ $('tab-'+id).classList.toggle('hidden', id!==name); });
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  if(name==='skills') renderSkills();
+  if(name==='voice') renderVoices();
+}
+function buildNav(){
+  $('nav').innerHTML = TABS.map(([id,l])=>`<button data-tab="${id}" onclick="showTab('${id}')">${l}</button>`).join('');
+  showTab('agent');
+}
+
+/* ============ المحادثة ============ */
+function renderChat(){
+  if(!history.length) history = [{role:'assistant', content:'👋 مرحباً! أنا **Arena AI Agent**.\n\nاكتب لي مهمة برمجة، أو استدعِ مهارة بكتابة `/`، أو افتح تبويب «الصوت» لتجربة أصوات حقيقية عبر Fish Audio.'}];
+  $('chat').innerHTML = history.map(m=>{
+    if(m.role==='tool') return `<div class="msg tool">🔧 <b>${esc(m.toolName||'Tool')}</b> — ${esc(m.content)}</div>`;
+    if(m.role==='user') return `<div class="msg user">${esc(m.content)}</div>`;
+    return `<div class="msg assistant"><div class="who">✨ Arena AI ${m.skill?`· /${m.skill}`:''}</div>${renderMd(m.content)}</div>`;
+  }).join('');
+  $('chat').lastElementChild?.scrollIntoView({behavior:'smooth', block:'end'});
+  localStorage.setItem('arena_history', JSON.stringify(history));
+}
+function renderMd(t){
+  let out = esc(t);
+  out = out.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  out = out.replace(/```(\w*)\n([\s\S]*?)```/g, (m,l,c)=>`<pre>${esc(c.trim())}</pre>`);
+  return out.replace(/\n/g,'<br>');
+}
+function newChat(){ if(confirm('بدء محادثة جديدة؟')){ history=[]; renderChat(); } }
+function send(){
+  const v = $('input').value.trim(); if(!v) return;
+  history.push({role:'user', content:v}); $('input').value=''; $('slashMenu').innerHTML='';
+  $('think').textContent = 'Arena AI يفكّر…'; renderChat();
+  setTimeout(()=>{
+    history = history.concat(respond(v));
+    $('think').textContent=''; renderChat();
+    const last = history[history.length-1];
+    if(settings.autoSpeak && last && last.role==='assistant') speakText(stripMd(last.content));
+  }, 500);
+}
+$('input').addEventListener('input', e=>{
+  const q = e.target.value.startsWith('/') ? e.target.value.slice(1).toLowerCase() : null;
+  if(!q){ $('slashMenu').innerHTML=''; return; }
+  $('slashMenu').innerHTML = SKILLS.filter(s=>enabledSkills.has(s.id) && (s.slug.includes(q)||s.name.includes(q))).slice(0,6)
+    .map(s=>`<button class="chip" onclick="pickSlash('${s.slug}')">${'/' + s.slug}</button>`).join('');
+});
+function pickSlash(slug){ $('input').value = '/'+slug+' '; $('slashMenu').innerHTML=''; $('input').focus(); }
+function stripMd(t){ return t.replace(/\*\*/g,'').replace(/```\w*\n?/g,'').replace(/```/g,'').trim(); }
+
+function respond(input){
+  const ar = isArabic(input), lower = input.toLowerCase();
+  const proj = activeProject();
+  const think = txt => settings.showThink ? [{role:'assistant', content:'💭 '+txt}] : [];
+  if(lower.startsWith('/')){
+    const slug = lower.slice(1).split(/\s+/)[0];
+    const s = SKILLS.find(x=>x.slug===slug);
+    if(s) return [...think(`فعّلت المهارة «${s.name}» — سأعمل وفق منهجيتها.`),
+      ...(settings.allowTools?[{role:'tool', toolName:'Skill', content:`Loaded SKILL.md → ${s.slug} v${s.version} · tools: ${s.tools}`}]:[]),
+      {role:'assistant', skill:s.slug, content:`**مهارة مفعّلة:** ${s.name} (/${s.slug})\n\n**منهجيتها:**\n${s.prompt}\n\n**الأدوات المسموحة:** ${s.tools}\n\nالآن أخبرني بالمهمة — سأنفّذها وفق هذه المهارة بالضبط، خطوة بخطوة.`}];
+    return [{role:'assistant', content: ar?'لم أجد مهارة بهذا الاسم. اكتب `/` في حقل الإدخال لترى كل المهارات المتاحة.':'No skill with that name. Type `/` to see all skills.'}];
+  }
+  if(/أنشئ مشروع|create project|مشروع جديد|new project/.test(input))
+    return [...think('أفهم نية إنشاء مشروع جديد — سأجهّز بنيته.'),
+      ...(settings.allowTools?[{role:'tool', toolName:'Bash', content:'mkdir -p /workspace/new-project/src'},{role:'tool', toolName:'Write', content:'Created README.md, .gitignore and starter entry point.'}]:[]),
+      {role:'assistant', content:'✅ تم تجهيز مشروعك الجديد.\n\n**الخطوات التالية:**\n1. افتح تبويب «المشاريع» واختر المشروع النشط.\n2. اكتب لي هدف المشروع وسأبني أول نسخة عاملة.\n3. جرّب مهارة `/project-planner` لتفكيكه إلى مهام.'}];
+  const lang = /kotlin|أندرويد|android/.test(lower)?'kotlin':/python|بايثون/.test(lower)?'python':/javascript|جافاسكربت|html|موقع/.test(lower)?'html':null;
+  if(lang || /اكتب كود|write code|دالة|function/.test(lower))
+    return [...think('طلب برمجة — سأصيغ الحل: المفهوم، التنفيذ، ثم اختبار سريع.'),
+      ...(settings.allowTools?[{role:'tool', toolName:'Read', content:`Inspected project context: ${proj?.name||'none'} (${proj?.path||'—'})`}]:[]),
+      {role:'assistant', content: codeSample(lang||'kotlin') + '\n\n**التالي:** أخبرني باللغة أو الإطار، وسأكيّف الحل داخل مشروعك النشط مع اختبارات.'}];
+  if(/صوت|voice|اقرأ|tts|نطق/.test(lower))
+    return [{role:'assistant', content:'🎙️ أصوات Arena AI حقيقية بطبيعتها:\n\n• **Fish Audio (S3 Pro / S2)** — أصوات استوديو واقعية واستنساخ صوتي. أضف مفتاحك من الإعدادات.\n• **أصوات الجهاز** — تعمل فوراً دون مفتاح.\n\nافتح تبويب «الصوت» لتجربة أي صوت، أو «محادثة صوتية حية» للتحدث معي مباشرة.'}];
+  if(/ماذا تستطيع|help|مساعدة|من أنت|who are you/.test(lower))
+    return [{role:'assistant', content:`أنا **Arena AI Agent** — عقل Arena AI في هيئة وكيل برمجة على طراز Claude Code.\n\n**أستطيع:**\n• كتابة ومراجعة الكود (Read / Write / Edit / Bash)\n• تنفيذ أكثر من **${SKILLS.length} مهارة** بكتابة \`/\`\n• أصوات حقيقية عبر Fish Audio وأصوات الجهاز\n• المحادثة الصوتية الفورية\n\nالمشروع النشط: **${proj?.name||'غير محدد'}**`}];
+  return [...think('أحلل طلبك وأربط المهارات المفعّلة بالمشروع النشط قبل الرد.'),
+    {role:'assistant', content:`تمام، فهمت طلبك في سياق مشروع **${proj?.name||'غير محدد'}**.\n\n**خطة العمل:**\n1. أبدأ بالفحص والفهم قبل أي تعديل.\n2. أنفّذ خطوة بخطوة مع عرض كل أداة أستخدمها.\n3. أتحقق من النتيجة وأعرض عليك ما تغيّر.\n\n**مهارات موصى بها هنا:** ${[...enabledSkills].slice(0,3).map(id=>'/'+(SKILLS.find(s=>s.id===id)||{}).slug).join('، ')}\n\nأخبرني بالتفاصيل أو اكتب أمراً مثل \`/code-review\`.`}];
+}
+function codeSample(lang){
+  const samples = {
+    kotlin:'```kotlin\n// Arena AI Agent — greeting utility\nfun greet(name: String): String = "مرحباً يا $name 👋"\n\nfun main() { println(greet("Arena")) }\n```',
+    python:'```python\ndef greet(name: str) -> str:\n    return f"مرحباً يا {name} 👋"\n\nif __name__ == "__main__":\n    print(greet("Arena"))\n```',
+    html:'```html\n<!doctype html>\n<html lang="ar" dir="rtl">\n<head><meta charset="utf-8"><title>Arena AI</title></head>\n<body><h1>مرحباً بالعالم من Arena 🚀</h1></body>\n</html>\n```',
+  };
+  return 'إليك حلاً نظيفاً وجاهزاً للتشغيل:\n\n' + (samples[lang]||samples.kotlin);
+}
+
+/* ============ المشاريع ============ */
+function saveProjects(){ localStorage.setItem('arena_projects', JSON.stringify(projects)); renderProjects(); updateHead(); }
+function renderProjects(){
+  $('projectList').innerHTML = projects.map(p=>`
+    <div class="card ${p.active?'active':''}">
+      <div class="row"><b>${esc(p.name)}</b> ${p.active?'<span class="tag">نشط</span>':''}
+      <span style="margin-inline-start:auto" class="sub">${p.files} ملف</span></div>
+      <div class="sub">${esc(p.path)}${p.desc?'<br>'+esc(p.desc):''}</div>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" onclick="selectProject('${p.id}')">جعل نشطاً</button>
+        <button class="ghost" onclick="deleteProject('${p.id}')">حذف</button>
+      </div>
+    </div>`).join('');
+}
+function addProject(){
+  const name = $('pName').value.trim(); if(!name) return;
+  projects.push({id:String(Date.now()), name, desc:$('pDesc').value.trim(), path:$('pPath').value.trim()||('/workspace/'+name), files:0});
+  $('pName').value=$('pDesc').value=$('pPath').value=''; saveProjects();
+}
+function selectProject(id){ projects.forEach(p=>p.active = p.id===id); saveProjects(); }
+function deleteProject(id){ if(confirm('حذف المشروع؟')){ projects = projects.filter(p=>p.id!==id); saveProjects(); } }
+
+/* ============ المهارات ============ */
+function renderSkills(){
+  const domains = ['الكل', ...new Set(SKILLS.map(s=>s.domain))];
+  $('domainChips').innerHTML = domains.map(d=>`<button class="chip ${d===domainFilter?'active':''}" onclick="domainFilter='${d}'; renderSkills()">${d}</button>`).join('');
+  const q = $('skillQuery').value.trim();
+  const list = SKILLS.filter(s=>(domainFilter==='الكل'||s.domain===domainFilter) && (!q || s.name.includes(q)||s.desc.includes(q)||s.slug.includes(q.toLowerCase())));
+  $('skillCount').textContent = `${list.length} مهارة · ${enabledSkills.size} مفعّلة`;
+  $('skillList').innerHTML = list.map(s=>`
+    <div class="card">
+      <div class="row"><b>${esc(s.name)}</b><span class="tag">${s.domain}</span><span class="tag">/${s.slug}</span><span class="tag">v${s.version}</span>
+      <label style="margin-inline-start:auto">مفعّلة <input type="checkbox" ${enabledSkills.has(s.id)?'checked':''} onchange="toggleSkill('${s.id}', this.checked)"></label></div>
+      <p class="sub" style="margin-top:8px">${esc(s.desc)}</p>
+      <button class="ghost" onclick="showSkillMd('${s.id}')">عرض SKILL.md</button>
+      <button class="ghost" onclick="useSkill('${s.slug}')">استخدام في المحادثة</button>
+    </div>`).join('');
+}
+function toggleSkill(id, on){ on ? enabledSkills.add(id) : enabledSkills.delete(id); localStorage.setItem('arena_enabled', JSON.stringify([...enabledSkills])); }
+function useSkill(slug){ showTab('agent'); $('input').value = '/'+slug+' '; $('input').focus(); }
+function showSkillMd(id){
+  const s = SKILLS.find(x=>x.id===id);
+  const md = `---\nname: ${s.slug}\ndescription: ${s.desc}\nversion: ${s.version}\ndomain: ${s.domain}\ntools: ${s.tools}\n---\n\n# ${s.name}\n\n${s.prompt}\n\n## أدوات مسموحة\n${s.tools}`;
+  alert('SKILL.md — ' + s.name + '\n\n' + md);
+}
+
+/* ============ الأصوات ============ */
+function voiceTab(i){
+  $('vtab0').classList.toggle('active', i===0); $('vtab1').classList.toggle('active', i===1);
+  $('voiceStudio').classList.toggle('hidden', i!==0); $('liveChat').classList.toggle('hidden', i===1);
+}
+function deviceVoices(){ return speechSynthesis.getVoices().filter(v=>/ar|en/i.test(v.lang)); }
+function allVoices(){
+  return FISH_VOICES.map(v=>({...v, engine:'fish'})).concat(deviceVoices().map((v,i)=>({id:'dev-'+i, name:v.name, lang:v.lang, desc:'صوت نظام المتصفح المثبّت على جهازك. يعمل فوراً.', ref:v, color:'#fb923c', engine:'device'})));
+}
+function renderVoices(){
+  if(!speechSynthesis.getVoices().length) speechSynthesis.getVoices();
+  $('voiceList').innerHTML = allVoices().map(v=>`
+    <div class="card ${settings.voiceId===v.id?'active':''}">
+      <div class="row">
+        <div class="voiceDot" style="background:${v.color}">♪</div>
+        <div style="flex:1"><b>${esc(v.name)}</b><div class="sub" style="margin:0">${esc(v.lang)} · ${v.engine==='fish'?'Fish Audio':'صوت جهاز'} ${v.engine==='fish'&&!settings.fishKey?'· ⚠️ يحتاج مفتاح':''}</div>
+        <div class="sub" style="margin:4px 0 0">${esc(v.desc)}</div></div>
+        <button class="ghost" onclick="selectVoice('${v.id}')">اختيار</button>
+        <button class="primary" onclick="previewVoice('${v.id}')">▶</button>
+      </div>
+    </div>`).join('');
+}
+function selectVoice(id){ settings.voiceId=id; saveSettings(); renderVoices(); }
+function previewVoice(id){ speakText($('voiceText').value.trim()||'مرحباً، أنا صوت Arena AI.', id); }
+function speakSelected(){ speakText($('voiceText').value.trim()||'مرحباً!', settings.voiceId); }
+function stopSpeaking(){ speechSynthesis.cancel(); if(audioEl) audioEl.pause(); setStatus('جاهز'); }
+function setStatus(s){ $('voiceStatus').textContent = s; }
+
+async function speakText(text, voiceId){
+  stopSpeaking();
+  const voice = allVoices().find(v=>v.id===voiceId) || allVoices()[0];
+  if(voice?.engine==='fish' && settings.fishKey){
+    setStatus('يولّد Fish Audio صوتاً واقعياً…');
+    try{
+      const r = await fetch('https://api.fish.audio/v1/tts', {
+        method:'POST', headers:{'Authorization':'Bearer '+settings.fishKey, 'Content-Type':'application/json', 'model':settings.fishModel},
+        body: JSON.stringify({text, reference_id: voice.ref, format:'mp3'})
+      });
+      if(!r.ok) throw new Error('Fish Audio ردّ بـ '+r.status);
+      const blob = await r.blob(); audioEl = new Audio(URL.createObjectURL(blob));
+      audioEl.onended = ()=>setStatus('جاهز'); audioEl.play(); setStatus('🔊 يبث الآن: '+voice.name);
+      return;
+    }catch(e){ setStatus('⚠️ '+e.message+' — أتحول لصوت الجهاز'); }
+  }
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = settings.rate; u.pitch = settings.pitch;
+  const dv = deviceVoices().find(v=>v.lang.toLowerCase().startsWith('ar')) || deviceVoices()[0];
+  if(dv) u.voice = dv;
+  u.onend = ()=>setStatus('جاهز');
+  speechSynthesis.speak(u);
+  setStatus('🔊 يتحدث بصوت الجهاز');
+}
+function startDictation(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ alert('المتصفح لا يدعم التعرف على الصوت. جرّب Chrome.'); return; }
+  const r = new SR(); r.lang = 'ar-SA'; r.interimResults = false;
+  r.onresult = e => { $('input').value = e.results[0][0].transcript; };
+  r.onerror = e => alert('خطأ في الاستماع: ' + e.error);
+  r.start();
+}
+
+/* ============ المحادثة الحية ============ */
+function toggleListen(){
+  if(listening){ rec?.stop(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ alert('المتصفح لا يدعم التعرف على الصوت. جرّب Chrome.'); return; }
+  rec = new SR(); rec.lang = 'ar-SA'; rec.interimResults = true;
+  listening = true; $('micBtn').classList.add('listening'); $('micBtn').innerHTML='⏹<br>استمع';
+  $('liveStatus').textContent = '🎧 أستمع إليك…';
+  rec.onresult = e => {
+    let final='', interim='';
+    for(const res of e.results){ if(res.isFinal) final += res[0].transcript; else interim += res[0].transcript; }
+    $('heard').textContent = final || interim;
+    if(final){ rec.stop(); }
+  };
+  rec.onend = ()=>{
+    listening = false; $('micBtn').classList.remove('listening'); $('micBtn').innerHTML='🎙️<br>تحدث';
+    const heard = $('heard').textContent.trim();
+    if(!heard || heard==='—') return;
+    const reply = isArabic(heard)
+      ? 'فهمت. سأبدأ الآن، وسأعرض عليك خطوات العمل والأدوات التي أستخدمها. هل تريد أن أبدأ بالبرمجة أم بالصوت؟'
+      : "Understood. I'll start now and show you each step and tool. Should we begin with code or with voice?";
+    $('liveReply').textContent = reply; $('liveStatus').textContent = '💬 Arena AI يجيبك…';
+    speakText(reply);
+  };
+  rec.onerror = e => { listening=false; $('liveStatus').textContent = '⚠️ خطأ: ' + e.error; };
+  rec.start();
+}
+
+/* ============ الإعدادات ============ */
+function renderSettings(){
+  $('modelSel').innerHTML = MODELS.map(([id,l])=>`<option value="${id}" ${settings.model===id?'selected':''}>${l}</option>`).join('');
+  $('fishModelSel').innerHTML = FISH_MODELS.map(([id,l])=>`<option value="${id}" ${settings.fishModel===id?'selected':''}>${l}</option>`).join('');
+  $('fishKey').value = settings.fishKey || '';
+  $('darkTgl').checked = settings.dark;
+  $('autoSpeak').checked = settings.autoSpeak;
+  $('showThink').checked = settings.showThink;
+  $('allowTools').checked = settings.allowTools;
+  document.querySelectorAll('input[type=range]')[0].value = settings.rate;
+  document.querySelectorAll('input[type=range]')[1].value = settings.pitch;
+  setDark(settings.dark, true); renderFishHint(); updateHead();
+}
+function renderFishHint(){ $('fishHint').textContent = settings.fishKey ? '✅ مفتاح API محفوظ — ستعمل أصوات S3 Pro / S2.' : 'لم تُضف مفتاحاً بعد. احصل على مفتاح مجاني من fish.audio ثم ألصقه هنا.'; }
+function toggleTheme(){ setDark(!settings.dark); }
+function setDark(on, silent){
+  settings.dark = on; document.body.classList.toggle('light', !on);
+  if(!silent) saveSettings();
+  $('darkTgl').checked = on;
+}
+function updateHead(){
+  const m = MODELS.find(x=>x[0]===settings.model);
+  const p = activeProject();
+  $('headMeta').textContent = (m?m[0]:settings.model) + ' · Arena AI mind';
+  $('activeProjectName').textContent = p?.name || 'بدون مشروع';
+  $('activeProjectPath').textContent = p?.path || '';
+}
+
+/* ============ بدء ============ */
+if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = ()=>renderVoices(); }
+buildNav(); renderSettings(); renderProjects(); renderChat(); renderSkills();
+</script>
+</body>
+</html>

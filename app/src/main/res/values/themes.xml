@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose Material3 draws its own UI; the base theme only hosts the window. -->
+    <style name="Theme.ArenaAgent" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#0E0E11</item>
+        <item name="android:navigationBarColor">#0E0E11</item>
+        <item name="android:windowBackground">#0E0E11</item>
+    </style>
+</resources>

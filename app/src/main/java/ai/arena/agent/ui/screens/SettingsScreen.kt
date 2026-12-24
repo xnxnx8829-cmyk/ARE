@@ -81,6 +81,50 @@ fun SettingsScreen(vm: AppViewModel) {
             }
         }
 
+        // Arena AI API (OpenAI-compatible)
+        val apiTestStatus by vm.apiTestStatus.collectAsState()
+        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Build, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Arena AI API — العقل الحقيقي", fontWeight = FontWeight.Bold)
+                }
+                Text(
+                    if (settings.hasArenaApi) "✅ مفعّلة — المحادثة تذهب إلى Arena API مع بثّ وأدوات."
+                    else "بدون مفتاح يستخدم التطبيق المحرك المحلي. أدخل Base URL ومفتاح API لربط عقل Arena الحقيقي (يعمل أيضاً مع Ollama: http://<IP>:11434/v1).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (settings.hasArenaApi) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = settings.arenaBaseUrl,
+                    onValueChange = { newUrl -> vm.updateSettings { s -> s.copy(arenaBaseUrl = newUrl) } },
+                    label = { Text("Base URL (OpenAI-compatible)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = settings.arenaApiKey,
+                    onValueChange = { newKey -> vm.updateSettings { s -> s.copy(arenaApiKey = newKey) } },
+                    label = { Text("Arena API Key") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("استخدام Arena API", Modifier.weight(1f))
+                    Switch(
+                        checked = settings.useArenaApi,
+                        onCheckedChange = { on -> vm.updateSettings { s -> s.copy(useArenaApi = on) } },
+                    )
+                }
+                Button(onClick = vm::testApiConnection, modifier = Modifier.fillMaxWidth()) {
+                    Text("اختبار الاتصال")
+                }
+                if (apiTestStatus.isNotBlank()) {
+                    Text(apiTestStatus, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
         // Fish Audio
         Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -84,6 +84,10 @@ data class AppSettings(
     val language: String = "ar", // "ar" | "en"
     val fishApiKey: String = "",
     val fishModel: String = "s3-pro",
+    // Arena AI API (OpenAI-compatible). Empty key = on-device engine.
+    val arenaBaseUrl: String = "https://api.arena.ai/v1",
+    val arenaApiKey: String = "",
+    val useArenaApi: Boolean = false,
     val voiceEngine: String = "auto", // "auto" | "fish" | "device"
     val selectedVoiceId: String = "fish-narrator-ar",
     val ttsRate: Float = 1.0f,
@@ -95,6 +99,7 @@ data class AppSettings(
     val streaming: Boolean = true,
 ) {
     val hasFishKey: Boolean get() = fishApiKey.isNotBlank()
+    val hasArenaApi: Boolean get() = useArenaApi && arenaApiKey.isNotBlank() && arenaBaseUrl.isNotBlank()
     val modelLabel: String get() = when (model) {
         "arena-1-pro" -> "Arena-1 Pro"
         "arena-1-lite" -> "Arena-1 Lite"

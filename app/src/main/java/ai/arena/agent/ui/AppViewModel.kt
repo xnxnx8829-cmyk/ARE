@@ -44,6 +44,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _voiceStatus = MutableStateFlow("جاهز")
     val voiceStatus: StateFlow<String> = _voiceStatus.asStateFlow()
 
+    private val _apiTestStatus = MutableStateFlow("")
+    val apiTestStatus: StateFlow<String> = _apiTestStatus.asStateFlow()
+
     val fishService = FishAudioService(app.applicationContext)
     val voiceService = VoiceService(app.applicationContext)
 
@@ -114,11 +117,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun sendMessage(text: String) {
         val trimmed = text.trim()
         if (trimmed.isBlank() || _isThinking.value) return
-        val userMsg = ChatMessage(role = "user", content = trimmed)
-        _history.value = _history.value + userMsg
+        _history.value = _history.value + ChatMessage(role = "user", content = trimmed)
         _isThinking.value = true
+        if (_settingsFlow.value.hasArenaApi) {
+            sendViaArena(trimmed)
+        } else {
+            sendLocal(trimmed)
+        }
+    }
+
+    /** On-device fallback engine (offline-first). */
+    private fun sendLocal(trimmed: String) {
         viewModelScope.launch {
-            delay(450) // simulate Arena model latency / thinking
+            delay(450)
             val replies = AgentEngine.respond(
                 input = trimmed,
                 project = activeProject,
@@ -133,6 +144,106 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (_settingsFlow.value.autoSpeakReplies && lastAnswer != null) {
                 speak(lastAnswer.content)
             }
+        }
+    }
+
+    /** Streaming Arena API chat with tool-calling rounds. */
+    private fun sendViaArena(trimmed: String) {
+        val skill = if (trimmed.startsWith("/")) {
+            val slug = trimmed.removePrefix("/").takeWhile { it.isLetterOrDigit() || it == '-' }
+            _skills.value.firstOrNull { it.slashCommand == slug || it.slug == slug }
+        } else null
+        val conversation = mutableListOf<ApiMessage>(ApiMessage("system", buildSystemPrompt(skill)))
+        _history.value.takeLast(12).forEach { m ->
+            when (m.role) {
+                "user" -> conversation += ApiMessage("user", m.content)
+                "assistant" -> if (m.content.isNotBlank()) conversation += ApiMessage("assistant", m.content)
+            }
+        }
+        arenaChatRound(conversation, roundsLeft = 3)
+    }
+
+    private fun buildSystemPrompt(skill: Skill?): String = buildString {
+        appendLine("You are Arena AI Agent, a coding agent powered by Arena AI (not Anthropic).")
+        appendLine("Active project: ${activeProject?.name ?: "none"} (${activeProject?.path ?: ""}).")
+        appendLine("You have tools list_files, read_file, write_file and delete_file that operate on a local sandbox workspace. Use them when the task needs real files.")
+        appendLine("Answer concisely in markdown with code blocks when code is needed.")
+        if (skill != null) {
+            appendLine("Active skill: ${skill.name} (${skill.displaySlash})")
+            appendLine(skill.prompt)
+        }
+        appendLine("Enabled skills: ${_skills.value.filter { it.enabled }.joinToString(", ") { it.displaySlash }}")
+    }
+
+    private fun arenaChatRound(conversation: MutableList<ApiMessage>, roundsLeft: Int) {
+        val placeholderId = java.util.UUID.randomUUID().toString()
+        _history.value = _history.value + ChatMessage(id = placeholderId, role = "assistant", content = "")
+        ArenaApiClient.streamChat(_settingsFlow.value, conversation.toList(), object : ArenaApiClient.StreamListener {
+            override fun onDelta(text: String) {
+                _history.value = _history.value.map { m ->
+                    if (m.id == placeholderId) m.copy(content = m.content + text) else m
+                }
+            }
+
+            override fun onToolCalls(calls: List<ToolCall>) {
+                val ctx = getApplication<Application>().applicationContext
+                calls.forEach { call ->
+                    val result = WorkspaceTools.execute(ctx, call)
+                    _history.value = _history.value + ChatMessage(
+                        role = "tool",
+                        content = result.take(500),
+                        toolName = call.name,
+                        toolStatus = "done",
+                    )
+                    conversation += ApiMessage("assistant", "", toolCalls = listOf(call))
+                    conversation += ApiMessage("tool", result, toolCallId = call.id)
+                }
+                store.saveHistory(_history.value)
+                if (roundsLeft > 1) {
+                    arenaChatRound(conversation, roundsLeft - 1)
+                } else {
+                    _isThinking.value = false
+                    store.saveHistory(_history.value)
+                }
+            }
+
+            override fun onDone() {
+                _isThinking.value = false
+                store.saveHistory(_history.value)
+                if (_settingsFlow.value.autoSpeakReplies) {
+                    val last = _history.value.lastOrNull { it.role == "assistant" && it.id == placeholderId }
+                    if (last != null && last.content.isNotBlank()) speak(last.content)
+                }
+            }
+
+            override fun onError(error: Exception) {
+                // Drop the empty placeholder and fall back to the offline engine.
+                _history.value = _history.value.filterNot { it.id == placeholderId }
+                _history.value = _history.value + ChatMessage(
+                    role = "assistant",
+                    content = "⚠️ تعذّر الاتصال بـ Arena API (${error.message?.take(80)}) — أجيبك من المحرك المحلي الآن.",
+                )
+                sendLocal(_history.value.lastOrNull { it.role == "user" }?.content ?: "")
+            }
+        })
+    }
+
+    /** Quick connectivity check against the configured Arena endpoint. */
+    fun testApiConnection() {
+        val s = _settingsFlow.value
+        if (!s.hasArenaApi) {
+            _apiTestStatus.value = "أدخل Base URL ومفتاح API وفعّل «استخدام Arena API» أولاً."
+            return
+        }
+        _apiTestStatus.value = "جارٍ اختبار الاتصال…"
+        ArenaApiClient.chatOnce(
+            s,
+            listOf(ApiMessage("user", "Reply with the single word: OK")),
+        ) { result ->
+            _apiTestStatus.value = result.fold(
+                onSuccess = { "✅ متصل بنجاح — الرد: ${it.take(60)}" },
+                onFailure = { "❌ فشل الاتصال: ${it.message?.take(120)}" },
+            )
         }
     }
 

@@ -71,7 +71,8 @@ fun AgentScreen(vm: AppViewModel) {
                         maxLines = 1,
                     )
                     Text(
-                        "${settings.modelLabel} · ${project?.path ?: "اختر مشروعاً من تبويب المشاريع"}",
+                        if (settings.hasArenaApi) "Arena API · ${settings.arenaBaseUrl} · ${settings.modelLabel}"
+                        else "${settings.modelLabel} · محرك محلي · ${project?.path ?: "اختر مشروعاً من تبويب المشاريع"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
